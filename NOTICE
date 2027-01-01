@@ -1,0 +1,14 @@
+XIAO-Shell-Sense
+Copyright 2027 yuangezhizao
+
+本项目是社区参赛作品，不是 Seeed Studio 官方项目。
+
+本仓包含以下第三方代码：
+
+- CodeCraft AI Hardware（Apache License 2.0）
+  Copyright (c) 2026 CodeCraft AI Hardware contributors
+  https://github.com/Seeed-Solution/codecraft-ai-hardware
+  提交：024c21b3b64b7c3fa57e59b1875f86a6d3550835
+  位置：components/codecraft_config/，来自 platforms/esp-idf/components/codecraft_config/
+  改动：CMakeLists.txt 支持用 CODECRAFT_CONFIG_TARGET_FILE 指定 target.json 的路径，
+  未设置时行为与上游相同；其余文件未改动。

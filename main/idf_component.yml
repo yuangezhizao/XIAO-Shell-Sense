@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=6.0"
+  espressif/esp32-camera: "2.2.0"
+  espressif/mqtt: "1.2.0"
+  espressif/cjson: "1.7.19~2"
