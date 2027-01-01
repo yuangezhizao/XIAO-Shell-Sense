@@ -32,7 +32,21 @@ function(core_test module)
     add_test(NAME ${module} COMMAND test_${module})
 endfunction()
 
+set(HAL "${CMAKE_CURRENT_SOURCE_DIR}/../../main/hal")
+add_executable(test_sd_storage test_sd_storage.c "${HAL}/sd_storage.c"
+    "${CORE}/storage_policy.c" "${CORE}/avi_writer.c")
+target_include_directories(test_sd_storage PRIVATE idf_stubs "${CORE}" "${HAL}")
+target_compile_definitions(test_sd_storage PRIVATE _GNU_SOURCE SD_STORAGE_ROOT="XIAO-Shell-Sense")
+target_compile_options(test_sd_storage PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_link_options(test_sd_storage PRIVATE -Wl,--wrap=unlink,--wrap=rename,--wrap=fdopen)
+foreach(case IN ITEMS archive clip full fifo busy readonly missing blocked many resume
+                      capacity_error unlink_error temp_recovery temp_rollback)
+    add_test(NAME sd_${case} COMMAND test_sd_storage ${case})
+    set_tests_properties(sd_${case} PROPERTIES TIMEOUT 10)
+endforeach()
+
 core_test(jpeg_frame)
+core_test(storage_policy)
 core_test(status_text)
 core_test(roi_detector)
 core_test(ha_discovery)

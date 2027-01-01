@@ -7,4 +7,11 @@ menu "XIAO-Shell-Sense"
         help
             数值越小文件越大。低于 10 时一帧可能超出摄像头驱动按像素数估算的缓冲区。
 
+    config XIAO_SHELL_SENSE_CLEANUP_MB
+        int "SD 卡剩余空间低于多少 MB 时清理旧文件"
+        range 10 2000
+        default 100
+        help
+            实际阈值取它与总容量 10% 中的较小值。
+
 endmenu
