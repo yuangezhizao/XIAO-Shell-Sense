@@ -10,6 +10,20 @@ if(SANITIZE)
     add_link_options(-fsanitize=address,undefined -no-pie)
 endif()
 
+include(FetchContent)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+FetchContent_Declare(cjson
+    SOURCE_SUBDIR src  # 只取源码，避免引入上游的测试、安装规则和编译选项。
+    URL https://codeload.github.com/DaveGamble/cJSON/tar.gz/refs/tags/v1.7.19
+    URL_HASH SHA256=7fa616e3046edfa7a28a32d5f9eacfd23f92900fe1f8ccd988c1662f30454562
+)
+FetchContent_MakeAvailable(cjson)
+add_library(cjson STATIC "${cjson_SOURCE_DIR}/cJSON.c")
+target_include_directories(cjson PUBLIC "${cjson_SOURCE_DIR}")
+target_compile_options(cjson PRIVATE -Wall -Wextra -Werror)
+
 set(CORE "${CMAKE_CURRENT_SOURCE_DIR}/../../main/core")
 function(core_test module)
     add_executable(test_${module} test_${module}.c "${CORE}/${module}.c")
@@ -19,6 +33,8 @@ function(core_test module)
 endfunction()
 
 core_test(roi_detector)
+core_test(ha_discovery)
+target_link_libraries(test_ha_discovery PRIVATE cjson)
 core_test(avi_writer)
 target_link_options(test_avi_writer PRIVATE -Wl,--wrap=fflush,--wrap=fclose)
 add_test(NAME avi_frame COMMAND ffmpeg -v error -f lavfi -i color=red:size=64x48
