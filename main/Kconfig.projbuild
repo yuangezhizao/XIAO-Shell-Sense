@@ -1,11 +1,37 @@
 menu "XIAO-Shell-Sense"
 
+    config XIAO_SHELL_SENSE_PATROL_MS
+        int "巡检取帧间隔（毫秒）"
+        range 500 10000
+        default 1500
+        help
+            平时每隔多久看一帧。越小越不容易漏拍，发热也越大。
+
+    config XIAO_SHELL_SENSE_CONFIRM_MS
+        int "快速确认取帧间隔（毫秒）"
+        range 100 500
+        default 250
+        help
+            发现第一次变化后，改用这个间隔取帧确认。确认间隔应不大于巡检间隔。
+
+    config XIAO_SHELL_SENSE_CONFIRM_FRAMES
+        int "触发前需要连续变化的帧数"
+        range 1 10
+        default 2
+
     config XIAO_SHELL_SENSE_JPEG_QUALITY
         int "JPEG 质量（数值越小画质越好）"
         range 10 63
         default 12
         help
             数值越小文件越大。低于 10 时一帧可能超出摄像头驱动按像素数估算的缓冲区。
+
+    config XIAO_SHELL_SENSE_CLIP_FPS
+        int "录像目标帧率"
+        range 1 8
+        default 8
+        help
+            上限受 AVI 索引的 256 帧限制：表单允许最长 30 秒，每秒 8 帧共 240 帧。
 
     config XIAO_SHELL_SENSE_CLEANUP_MB
         int "SD 卡剩余空间低于多少 MB 时清理旧文件"
