@@ -35,6 +35,8 @@ endfunction()
 core_test(roi_detector)
 core_test(ha_discovery)
 target_link_libraries(test_ha_discovery PRIVATE cjson)
+core_test(daily_brief)
+target_link_libraries(test_daily_brief PRIVATE cjson)
 core_test(avi_writer)
 target_link_options(test_avi_writer PRIVATE -Wl,--wrap=fflush,--wrap=fclose)
 add_test(NAME avi_frame COMMAND ffmpeg -v error -f lavfi -i color=red:size=64x48
