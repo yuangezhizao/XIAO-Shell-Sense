@@ -33,6 +33,7 @@ function(core_test module)
 endfunction()
 
 core_test(jpeg_frame)
+core_test(status_text)
 core_test(roi_detector)
 core_test(ha_discovery)
 target_link_libraries(test_ha_discovery PRIVATE cjson)
