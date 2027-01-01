@@ -1,0 +1,10 @@
+menu "XIAO-Shell-Sense"
+
+    config XIAO_SHELL_SENSE_JPEG_QUALITY
+        int "JPEG 质量（数值越小画质越好）"
+        range 10 63
+        default 12
+        help
+            数值越小文件越大。低于 10 时一帧可能超出摄像头驱动按像素数估算的缓冲区。
+
+endmenu
