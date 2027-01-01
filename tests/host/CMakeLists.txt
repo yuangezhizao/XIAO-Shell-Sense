@@ -19,3 +19,11 @@ function(core_test module)
 endfunction()
 
 core_test(roi_detector)
+core_test(avi_writer)
+target_link_options(test_avi_writer PRIVATE -Wl,--wrap=fflush,--wrap=fclose)
+add_test(NAME avi_frame COMMAND ffmpeg -v error -f lavfi -i color=red:size=64x48
+    -frames:v 1 -threads 1 -y frame.jpg)
+set_tests_properties(avi_frame PROPERTIES FIXTURES_SETUP jpeg)
+set_tests_properties(avi_writer PROPERTIES FIXTURES_REQUIRED jpeg FIXTURES_SETUP avi)
+add_test(NAME avi_decode COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_avi.cmake)
+set_tests_properties(avi_decode PROPERTIES FIXTURES_REQUIRED avi)
