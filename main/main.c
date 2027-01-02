@@ -5,6 +5,10 @@
  */
 
 #include "net/settings.h"
+#include "net/time_sync.h"
+#include "net/wifi_mgr.h"
+#include "esp_event.h"
+#include "esp_netif.h"
 #include "hal/cam_hal.h"
 #include "hal/oled_hal.h"
 #include "hal/sd_storage.h"
@@ -24,14 +28,42 @@ static const char *TAG = "XIAO-Shell-Sense";
 static uint32_t photos;
 static bool display;
 
+static void settings_changed(uint32_t changes)
+{
+    app_settings_t settings;
+    settings_read(&settings);
+    if ((changes & SETTINGS_TIME) && time_sync_set_zone(settings.timezone) != ESP_OK)
+        ESP_LOGW(TAG, "更新时区失败");
+    if ((changes & SETTINGS_WIFI) &&
+        wifi_mgr_configure(settings.wifi_ssid, settings.wifi_password) != ESP_OK)
+        ESP_LOGW(TAG, "更新 Wi-Fi 失败");
+}
+
+static void memory_status(void)
+{
+    ESP_LOGI(TAG, "内部 RAM 剩余 %u 字节，最低 %u 字节",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+}
+
+static void network_changed(const wifi_mgr_status_t *status)
+{
+    if (time_sync_network(status->online) != ESP_OK)
+        ESP_LOGW(TAG, "更新校时服务失败");
+    memory_status();
+}
+
 static void show(const char *state)
 {
     if (!display)
         return;
     sd_storage_status_t storage = {0};
     sd_storage_status(&storage);
+    wifi_mgr_status_t network;
+    wifi_mgr_status(&network);
     status_values_t values = {
-        .state = state, .address = "OFFLINE", .today = photos,
+        .state = state, .address = network.online ? network.ip :
+                                   network.ap ? network.ap_ssid : "OFFLINE", .today = photos,
         .sd = storage.sd, .free_bytes = storage.free_bytes,
     };
     esp_err_t err = oled_hal_show(&values);
@@ -43,7 +75,8 @@ static void show(const char *state)
 
 static esp_err_t save(const uint8_t *jpeg, size_t length, void *context)
 {
-    return sd_storage_snapshot(jpeg, length, NULL, context);
+    struct tm local;
+    return sd_storage_snapshot(jpeg, length, time_sync_local(&local), context);
 }
 
 static void snapshot(void)
@@ -68,7 +101,8 @@ static esp_err_t append(const uint8_t *jpeg, size_t length, void *context)
 
 static void record(void)
 {
-    esp_err_t err = sd_storage_clip_begin(NULL);
+    struct tm local;
+    esp_err_t err = sd_storage_clip_begin(time_sync_local(&local));
     if (err == ESP_ERR_NOT_SUPPORTED) {
         ESP_LOGI(TAG, "PSRAM 模式，跳过 AVI 自检");
         return;
@@ -161,6 +195,7 @@ static void patrol(const app_settings_t *settings)
                      CAM_GRAY_W, CAM_GRAY_H, decode_us, sum / CAM_GRAY_SIZE);
             ESP_LOGI(TAG, "巡检 PATROL，间隔 %" PRIu32 " ms，任务栈最小余量 %u 字节",
                      config.patrol_ms, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+            memory_status();
             first = false;
         }
         int64_t compare_start = esp_timer_get_time();
@@ -199,11 +234,24 @@ static void patrol(const app_settings_t *settings)
 
 static void verify(void *arg)
 {
-    esp_err_t err = settings_init(NULL);
+    esp_err_t err = settings_init(settings_changed);
     if (err != ESP_OK)
         ESP_LOGE(TAG, "参数初始化或清理过期覆盖失败：%s", esp_err_to_name(err));
     else
         ESP_LOGI(TAG, "参数服务已启动");
+
+    app_settings_t settings;
+    settings_read(&settings);
+    err = esp_netif_init();
+    if (err == ESP_OK)
+        err = esp_event_loop_create_default();
+    if (err == ESP_OK) {
+        if (time_sync_init(settings.timezone, NULL) != ESP_OK)
+            ESP_LOGW(TAG, "校时初始化失败，使用开机时间归档");
+        err = wifi_mgr_init(settings.wifi_ssid, settings.wifi_password, network_changed);
+    }
+    if (err != ESP_OK)
+        ESP_LOGW(TAG, "网络启动失败：%s", esp_err_to_name(err));
 
     err = oled_hal_init();
     display = err == ESP_OK;
@@ -222,8 +270,6 @@ static void verify(void *arg)
     else
         ESP_LOGE(TAG, "相册不可用");
 
-    app_settings_t settings;
-    settings_read(&settings);
     err = cam_hal_init(settings.ov5640_low_heat != 0);
     ESP_LOGI(TAG, "相机 %s：%s，PSRAM %u KiB，剩余 %u KiB",
              cam_hal_model(), esp_err_to_name(err), (unsigned)(esp_psram_get_size() / 1024),

@@ -40,4 +40,18 @@ menu "XIAO-Shell-Sense"
         help
             实际阈值取它与总容量 10% 中的较小值。
 
+    config XIAO_SHELL_SENSE_AP_FALLBACK_S
+        int "断网后开启配网热点的等待时间（秒）"
+        range 10 3600
+        default 60
+        help
+            未填 Wi-Fi 名称时不等待。已配置时，开启热点后继续重连。
+
+    config XIAO_SHELL_SENSE_PREVIEW_S
+        int "单次网页预览最长时间（秒）"
+        range 1 3600
+        default 180
+        help
+            到时断开预览，恢复巡检。
+
 endmenu

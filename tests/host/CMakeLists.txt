@@ -45,12 +45,22 @@ foreach(case IN ITEMS archive clip full fifo busy readonly missing blocked many 
     set_tests_properties(sd_${case} PROPERTIES TIMEOUT 10)
 endforeach()
 
+core_test(wifi_policy)
 core_test(settings_policy)
 add_executable(test_settings test_settings.c "${CORE}/settings_policy.c" "${CORE}/../net/settings.c")
 target_include_directories(test_settings PRIVATE idf_stubs "${CORE}" "${CORE}/../net"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../components/codecraft_config/include")
 target_compile_options(test_settings PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME settings COMMAND test_settings)
+
+add_executable(test_time_sync test_time_sync.c "${CORE}/settings_policy.c" "${CORE}/../net/time_sync.c")
+target_include_directories(test_time_sync PRIVATE idf_stubs "${CORE}" "${CORE}/../net")
+target_compile_definitions(test_time_sync PRIVATE _POSIX_C_SOURCE=200809L)
+target_compile_options(test_time_sync PRIVATE -Wall -Wextra -Wno-unused-parameter -Werror -UNDEBUG)
+target_link_options(test_time_sync PRIVATE -Wl,--wrap=time)
+foreach(case IN ITEMS offline zone sntp event)
+    add_test(NAME time_${case} COMMAND test_time_sync ${case})
+endforeach()
 
 core_test(jpeg_frame)
 core_test(storage_policy)
