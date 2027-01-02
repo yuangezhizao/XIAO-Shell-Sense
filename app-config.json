@@ -1,0 +1,22 @@
+{
+  "app_id": "yuangezhizao.XIAO-Shell-Sense",
+  "schema_version": 1,
+  "precheck_fields": [
+    {"key": "wifi_ssid", "name": "Wi-Fi 名称", "type": "string", "required": false, "max_bytes": 32},
+    {"key": "wifi_password", "name": "Wi-Fi 密码", "type": "string", "required": false, "secret": true, "max_bytes": 63},
+    {"key": "mqtt_uri", "name": "Home Assistant MQTT 地址", "type": "string", "required": false, "default": "", "max_bytes": 128},
+    {"key": "mqtt_user", "name": "MQTT 用户名", "type": "string", "required": false, "max_bytes": 64},
+    {"key": "mqtt_password", "name": "MQTT 密码", "type": "string", "required": false, "secret": true, "max_bytes": 64},
+    {"key": "device_name", "name": "设备名称", "type": "string", "required": false, "default": "ShellSense", "max_bytes": 32},
+    {"key": "detect_sensitivity", "name": "检测灵敏度", "type": "integer", "required": false, "default": 50, "minimum": 10, "maximum": 95},
+    {"key": "clip_duration_s", "name": "视频分片时长（秒）", "type": "integer", "required": false, "default": 10, "minimum": 5, "maximum": 30},
+    {"key": "cooldown_s", "name": "触发冷却时间（秒）", "type": "integer", "required": false, "default": 30, "minimum": 5, "maximum": 600},
+    {"key": "timezone", "name": "时区", "type": "string", "required": false, "default": "CST-8", "max_bytes": 48},
+    {"key": "ov5640_low_heat", "name": "OV5640 镜头降温（0关/1开）", "type": "integer", "required": false, "default": 1, "minimum": 0, "maximum": 1},
+    {"key": "enable_sc_llm", "name": "启用 SenseCraft AI 每日简报（0关/1开）", "type": "integer", "required": false, "default": 0, "minimum": 0, "maximum": 1},
+    {"key": "api_origin", "name": "SenseCraft API 地址", "type": "string", "required": false},
+    {"key": "device_eui", "name": "SenseCraft 设备 EUI", "type": "string", "required": false},
+    {"key": "device_key", "name": "SenseCraft 设备密钥", "type": "string", "required": false, "secret": true},
+    {"key": "org_id", "name": "SenseCraft 组织 ID", "type": "string", "required": false}
+  ]
+}

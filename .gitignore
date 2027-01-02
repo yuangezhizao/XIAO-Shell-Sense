@@ -66,3 +66,18 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# ESP-IDF
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# 打包产物
+dist/
+
+# Python
+__pycache__/
+
+# 子代理工作区
+.superpowers/

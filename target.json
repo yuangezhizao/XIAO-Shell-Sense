@@ -1,0 +1,6 @@
+{
+  "firmware": {
+    "config_transport": "usb-serial-jtag",
+    "flash_baud_rate": 115200
+  }
+}
