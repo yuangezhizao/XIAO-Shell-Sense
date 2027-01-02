@@ -45,6 +45,7 @@ foreach(case IN ITEMS archive clip full fifo busy readonly missing blocked many 
     set_tests_properties(sd_${case} PROPERTIES TIMEOUT 10)
 endforeach()
 
+core_test(boot_policy)
 core_test(wifi_policy)
 core_test(settings_policy)
 add_executable(test_settings test_settings.c "${CORE}/settings_policy.c" "${CORE}/../net/settings.c")

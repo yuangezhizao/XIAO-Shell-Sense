@@ -9,6 +9,8 @@
 #include "net/wifi_mgr.h"
 #include "esp_event.h"
 #include "esp_netif.h"
+#include "esp_system.h"
+#include "hal/boot_key.h"
 #include "hal/cam_hal.h"
 #include "hal/oled_hal.h"
 #include "hal/sd_storage.h"
@@ -19,6 +21,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 #include "sdkconfig.h"
 #include <inttypes.h>
 
@@ -27,6 +30,24 @@ enum { TEST_SECONDS = 5, CLIP_FPS = CONFIG_XIAO_SHELL_SENSE_CLIP_FPS };
 static const char *TAG = "XIAO-Shell-Sense";
 static uint32_t photos;
 static bool display;
+static QueueHandle_t captures;
+
+static void boot_pressed(boot_action_t action)
+{
+    if (action == BOOT_SHORT) {
+        if (!captures || xQueueSend(captures, &action, 0) != pdPASS)
+            ESP_LOGW(TAG, "抓拍队列不可用或已满");
+        return;
+    }
+    esp_err_t err = settings_clear_wifi();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "清除 Wi-Fi 失败，不重启：%s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "BOOT 已清除 Wi-Fi，即将重启，按键栈最小余量 %u 字节",
+             (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    esp_restart();
+}
 
 static void settings_changed(uint32_t changes)
 {
@@ -139,12 +160,21 @@ static void record(void)
         ESP_LOGE(TAG, "AVI 封尾或归档失败：%s", esp_err_to_name(err));
 }
 
-static void wait_for_frame(TickType_t start, uint32_t interval_ms)
+static void wait_for_frame(roi_detector_t *detector, TickType_t start, uint32_t interval_ms)
 {
     TickType_t ticks = pdMS_TO_TICKS(interval_ms);
+    TickType_t elapsed = xTaskGetTickCount() - start;
     // 已超时也要让空闲任务有机会喂看门狗。
-    if (!ticks || xTaskDelayUntil(&start, ticks) == pdFALSE)
-        vTaskDelay(1);
+    TickType_t wait = ticks > elapsed ? ticks - elapsed : 1;
+    boot_action_t action;
+    if (!captures) {
+        vTaskDelay(wait);
+    } else if (xQueueReceive(captures, &action, wait) == pdPASS) {
+        ESP_LOGI(TAG, "BOOT 短按抓拍");
+        snapshot();
+        roi_reset_background(detector);
+        show(detector->state == ROI_COOLDOWN ? "COOL" : "SCAN");
+    }
 }
 
 static void patrol(const app_settings_t *settings)
@@ -180,7 +210,7 @@ static void patrol(const app_settings_t *settings)
             if (!failed)
                 ESP_LOGE(TAG, "巡检取帧或解码失败：%s", esp_err_to_name(err));
             failed = true;
-            wait_for_frame(start, config.patrol_ms);
+            wait_for_frame(&detector, start, config.patrol_ms);
             continue;
         }
         if (failed) {
@@ -222,13 +252,10 @@ static void patrol(const app_settings_t *settings)
             show("COOL");
             result.next_ms = config.cooldown_ms;
         }
-        if (previous == ROI_COOLDOWN) {
-            // 冷却从抓拍结束起算，不扣除本帧分析和归档的耗时。
-            TickType_t delay = pdMS_TO_TICKS(result.next_ms);
-            vTaskDelay(delay ? delay : 1);
-        } else {
-            wait_for_frame(start, result.next_ms);
-        }
+        // 冷却从抓拍结束起算，短按唤醒后由检测器算剩余时间。
+        if (previous == ROI_COOLDOWN)
+            start = xTaskGetTickCount();
+        wait_for_frame(&detector, start, result.next_ms);
     }
 }
 
@@ -252,6 +279,13 @@ static void verify(void *arg)
     }
     if (err != ESP_OK)
         ESP_LOGW(TAG, "网络启动失败：%s", esp_err_to_name(err));
+
+    captures = xQueueCreate(4, sizeof(boot_action_t));
+    if (!captures)
+        ESP_LOGW(TAG, "抓拍队列初始化失败，保留长按清除 Wi-Fi");
+    err = boot_key_start(boot_pressed);
+    if (err != ESP_OK)
+        ESP_LOGW(TAG, "BOOT 键启动失败：%s", esp_err_to_name(err));
 
     err = oled_hal_init();
     display = err == ESP_OK;
