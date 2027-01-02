@@ -2,8 +2,9 @@ idf_component_register(
     SRCS "main.c" "core/roi_detector.c" "core/avi_writer.c"
          "core/storage_policy.c" "core/status_text.c"
          "core/ha_discovery.c" "core/daily_brief.c"
+         "core/settings_policy.c" "net/settings.c"
          "core/jpeg_frame.c" "hal/cam_hal.c" "hal/oled_hal.c" "hal/sd_storage.c"
     INCLUDE_DIRS "core" "hal"
     PRIV_REQUIRES codecraft_config esp_psram esp_timer espressif__esp32-camera espressif__esp_jpeg
-                  espressif__cjson esp_driver_i2c esp_driver_sdspi esp_driver_spi fatfs nvs_flash
+                  espressif__cjson esp_driver_i2c esp_driver_sdspi esp_driver_spi fatfs nvs_flash mbedtls
 )

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "codecraft_config.h"
+#include "net/settings.h"
 #include "hal/cam_hal.h"
 #include "hal/oled_hal.h"
 #include "hal/sd_storage.h"
@@ -23,12 +23,6 @@ enum { TEST_SECONDS = 5, CLIP_FPS = CONFIG_XIAO_SHELL_SENSE_CLIP_FPS };
 static const char *TAG = "XIAO-Shell-Sense";
 static uint32_t photos;
 static bool display;
-
-static int setting(const char *key, int fallback)
-{
-    int64_t value;
-    return codecraft_config_get_integer(key, &value) == ESP_OK ? (int)value : fallback;
-}
 
 static void show(const char *state)
 {
@@ -119,18 +113,18 @@ static void wait_for_frame(TickType_t start, uint32_t interval_ms)
         vTaskDelay(1);
 }
 
-static void patrol(void)
+static void patrol(const app_settings_t *settings)
 {
     uint8_t *gray = heap_caps_malloc(CAM_GRAY_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     uint16_t *background = heap_caps_malloc(CAM_GRAY_SIZE * sizeof *background,
                                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     roi_config_t config = {
-        .x = 100, .y = 100, .w = 800, .h = 800,
-        .sensitivity = setting("detect_sensitivity", 50),
+        .x = settings->roi.x, .y = settings->roi.y, .w = settings->roi.w, .h = settings->roi.h,
+        .sensitivity = settings->detect_sensitivity,
         .confirm_frames = CONFIG_XIAO_SHELL_SENSE_CONFIRM_FRAMES,
         .patrol_ms = CONFIG_XIAO_SHELL_SENSE_PATROL_MS,
         .confirm_ms = CONFIG_XIAO_SHELL_SENSE_CONFIRM_MS,
-        .cooldown_ms = setting("cooldown_s", 30) * 1000,
+        .cooldown_ms = settings->cooldown_s * 1000,
     };
     roi_detector_t detector;
     if (!gray || !roi_init(&detector, CAM_GRAY_W, CAM_GRAY_H, background, &config)) {
@@ -205,9 +199,9 @@ static void patrol(void)
 
 static void verify(void *arg)
 {
-    esp_err_t err = codecraft_config_start();
+    esp_err_t err = settings_init(NULL);
     if (err != ESP_OK)
-        ESP_LOGE(TAG, "参数服务启动失败，使用默认值：%s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "参数初始化或清理过期覆盖失败：%s", esp_err_to_name(err));
     else
         ESP_LOGI(TAG, "参数服务已启动");
 
@@ -228,14 +222,16 @@ static void verify(void *arg)
     else
         ESP_LOGE(TAG, "相册不可用");
 
-    err = cam_hal_init(setting("ov5640_low_heat", 1) != 0);
+    app_settings_t settings;
+    settings_read(&settings);
+    err = cam_hal_init(settings.ov5640_low_heat != 0);
     ESP_LOGI(TAG, "相机 %s：%s，PSRAM %u KiB，剩余 %u KiB",
              cam_hal_model(), esp_err_to_name(err), (unsigned)(esp_psram_get_size() / 1024),
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
     if (err == ESP_OK) {
         snapshot();
         record();
-        patrol();
+        patrol(&settings);
     } else {
         ESP_LOGE(TAG, "相机初始化失败，跳过影像自检与巡检，保留参数服务");
         show("ERR");

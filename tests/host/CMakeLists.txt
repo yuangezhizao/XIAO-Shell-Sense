@@ -45,6 +45,13 @@ foreach(case IN ITEMS archive clip full fifo busy readonly missing blocked many 
     set_tests_properties(sd_${case} PROPERTIES TIMEOUT 10)
 endforeach()
 
+core_test(settings_policy)
+add_executable(test_settings test_settings.c "${CORE}/settings_policy.c" "${CORE}/../net/settings.c")
+target_include_directories(test_settings PRIVATE idf_stubs "${CORE}" "${CORE}/../net"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../components/codecraft_config/include")
+target_compile_options(test_settings PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME settings COMMAND test_settings)
+
 core_test(jpeg_frame)
 core_test(storage_policy)
 core_test(status_text)
